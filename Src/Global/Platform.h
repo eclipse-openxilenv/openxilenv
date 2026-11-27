@@ -154,11 +154,11 @@ static inline int InitializeConditionVariable(pthread_cond_t *cv)
     return Ret;
 }
 #define SleepConditionVariableCS_INFINITE(v,s) pthread_cond_wait(v,s)
-static inline int SleepConditionVariableCS(pthread_cond_t *cond, pthread_mutex_t *mutex, int time_ms)
+static inline BOOL SleepConditionVariableCS(pthread_cond_t *cond, pthread_mutex_t *mutex, DWORD time_ms)
 {
     struct timespec abstime;
 
-    if ((unsigned int)time_ms == INFINITE) {
+    if (time_ms == INFINITE) {
         return pthread_cond_wait(cond, mutex) == 0;
     }
     clock_gettime(CLOCK_MONOTONIC, &abstime);
