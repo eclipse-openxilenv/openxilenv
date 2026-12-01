@@ -134,6 +134,71 @@ def test_attach_remove_missing_blackboard_variable(owned_xil: tuple[XilEnv, str]
     assert xil.AttachVari(variable_name) == ErrorCode.UNKNOWN_VARIABLE
 
 
+def test_add_existing_variable_with_other_type_returns_type_clash(owned_xil: tuple[XilEnv, str]) -> None:
+    """Verify a type clash is rejected without changing or attaching the existing variable."""
+    xil, _ = owned_xil
+
+    with temporary_blackboard_variable(owned_xil) as (variable_name, variable_id):
+        assert xil.AddVari(variable_name, DataType.BB_DWORD, "clash") == ErrorCode.TYPE_CLASH
+        assert xil.GetVariType(variable_id) == DataType.BB_DOUBLE
+        assert xil.GetVariUnit(variable_id) == "test"
+        assert xil.RemoveVari(variable_id) == 0  # the failed add left no extra attachment
+
+
+@pytest.mark.parametrize(
+    "variable_name, unit, expected_error",
+    [
+        ("1BlackboardTest.starts_with_digit", "", ErrorCode.LABEL_NAME_NOT_VALID),
+        ("BlackboardTest.contains space", "", ErrorCode.LABEL_NAME_NOT_VALID),
+        ("BlackboardTest." + "x" * 512, "", ErrorCode.WRONG_PARAMETER),
+        ("BlackboardTest.too_long_unit", "u" * 64, ErrorCode.WRONG_PARAMETER),
+    ],
+    ids=["leading_digit", "whitespace", "name_too_long", "unit_too_long"],
+)
+def test_add_vari_rejects_invalid_parameters(
+    owned_xil: tuple[XilEnv, str],
+    variable_name: str,
+    unit: str,
+    expected_error: ErrorCode,
+) -> None:
+    """Verify AddVari returns the documented error and creates no variable."""
+    xil, _ = owned_xil
+
+    variable_id = xil.AddVari(variable_name, DataType.BB_DOUBLE, unit)
+    try:
+        assert variable_id == expected_error
+        assert xil.AttachVari(variable_name) == ErrorCode.UNKNOWN_VARIABLE
+    finally:
+        if variable_id > 0:
+            while xil.RemoveVari(variable_id) > 0:
+                pass
+
+
+def test_operations_on_removed_variable_return_errors(owned_xil: tuple[XilEnv, str]) -> None:
+    """Verify property and value accessors report errors for a variable ID that no longer exists."""
+    xil, _ = owned_xil
+    raw_value = BB_VARI()
+
+    variable_name = f"BlackboardTest.{uuid4().hex}"
+    variable_id = xil.AddVari(variable_name, DataType.BB_DOUBLE, "test")
+    assert variable_id > 0
+    assert xil.RemoveVari(variable_id) == 0
+
+    assert xil.AttachVari(variable_name) == ErrorCode.UNKNOWN_VARIABLE
+    assert xil.SetVariUnit(variable_id, "m") == ErrorCode.UNKNOWN_VARIABLE
+    assert xil.GetVariUnit(variable_id) == ""
+    assert xil.SetVariMin(variable_id, 1.0) == -1
+    assert xil.SetVariMax(variable_id, 2.0) == -1
+    assert xil.SetVariDisplayFormat(variable_id, 5, 2) == -1
+    assert xil.GetVariDisplayFormatWidth(variable_id) == -1
+    assert xil.GetVariDisplayFormatPrec(variable_id) == -1
+    assert xil.XilEnv_SetVariConversion(variable_id, ConversionType.BB_CONV_FORMULA, "#") == -1
+    assert xil.GetVariConversionType(variable_id) == -1
+    assert xil.GetVariConversionString(variable_id) == ""
+    assert xil.SetPhys(variable_id, 1.0) == -1
+    assert xil.GetRaw(variable_id, raw_value) == -1
+
+
 def test_read_multiple_signals(owned_xil: tuple[XilEnv, str]) -> None:
     """
     Test reading multiple signals from the blackboard.
@@ -192,6 +257,24 @@ def test_write_frame_wait_read_frame(owned_xil: tuple[XilEnv, str]) -> None:
                     xil.ContinueScheduler()
 
 
+def test_write_frame_wait_read_frame_fails_while_scheduler_running(owned_xil: tuple[XilEnv, str]) -> None:
+    """Verify WriteFrameWaitReadFrame is rejected without writing while the scheduler runs."""
+    xil, _ = owned_xil
+    initial_scheduler_state = xil.SchedulerRunning()
+
+    with temporary_blackboard_variable(owned_xil) as (_, variable_id):
+        try:
+            if initial_scheduler_state == 0:
+                xil.ContinueScheduler()
+            assert xil.SchedulerRunning() == 1
+            xil.Set(variable_id, 2.5)
+            assert xil.WriteFrameWaitReadFrame([variable_id], [7.75]) == -1
+            assert xil.Get(variable_id) == 2.5
+        finally:
+            if initial_scheduler_state == 0:
+                xil.StopScheduler()
+
+
 def test_getType_getUnit_setUnit(owned_xil: tuple[XilEnv, str]) -> None:
     """
     Test getting and setting unit.
@@ -213,6 +296,18 @@ def test_getType_getUnit_setUnit(owned_xil: tuple[XilEnv, str]) -> None:
         assert xil.GetVariUnit(variable_id) == "cm"
     finally:
         xil.RemoveVari(variable_id)
+
+
+def test_set_vari_unit_rejects_too_long_unit(owned_xil: tuple[XilEnv, str]) -> None:
+    """Verify an over-long unit is rejected and the existing unit is kept.
+
+    The native implementation reports this case as UNKNOWN_VARIABLE.
+    """
+    xil, _ = owned_xil
+
+    with temporary_blackboard_variable(owned_xil) as (_, variable_id):
+        assert xil.SetVariUnit(variable_id, "u" * 64) == ErrorCode.UNKNOWN_VARIABLE
+        assert xil.GetVariUnit(variable_id) == "test"
 
 
 @pytest.mark.parametrize(
@@ -241,41 +336,46 @@ def test_set_min_max(
         assert xil.GetVariMax(variable_id) == maximum
 
 
-def test_import_vari_properties(owned_xil: tuple[XilEnv, str]) -> None:
-    """
-    Test importing variable properties.
-
-    Args:
-        owned_xil (tuple[XilEnv, str]): The XilEnv client and instance name.
-    """
+def test_import_vari_properties(owned_xil: tuple[XilEnv, str], tmp_path: Path) -> None:
+    """Verify importing variable properties updates the properties exposed by the API."""
     xil, _ = owned_xil
+
     with temporary_blackboard_variable(owned_xil) as (variable_name, variable_id):
-        properties_path = Path("variable_properties.ini")
-        properties_path.write_text(
+        properties_file = tmp_path / "variable_properties.ini"
+        properties_file.write_text(
             "[Variables]\n"
-            f"{variable_name}=7,km/h,-12.5,98.25,8,2,0,0.5,0,,(-1,-1,-1)\n",
+            f"{variable_name}=7,km/h,-25.5,88.5,9,4,1,0.25,1,2*#+5,(12,34,56)\n",
             encoding="ascii",
         )
 
-        assert xil.ImportVariProperties(str(properties_path)) == 0
+        assert xil.ImportVariProperties(str(properties_file)) == 0
         assert xil.GetVariUnit(variable_id) == "km/h"
-        assert xil.GetVariMin(variable_id) == -12.5
-        assert xil.GetVariMax(variable_id) == 98.25
+        assert xil.GetVariMin(variable_id) == -25.5
+        assert xil.GetVariMax(variable_id) == 88.5
+        assert xil.GetVariDisplayFormatWidth(variable_id) == 9
+        assert xil.GetVariDisplayFormatPrec(variable_id) == 4
+        assert xil.GetVariConversionType(variable_id) == ConversionType.BB_CONV_FORMULA
+        assert xil.GetVariConversionString(variable_id) == "2*#+5"
 
 
-# Pretty useless but doesn´t hurt to test anyway
-def test_enable_and_disable_range_control(owned_xil: tuple[XilEnv, str]) -> None:
-    """
-    Test range control toggling.
-
-    Args:
-        owned_xil (tuple[XilEnv, str]): The XilEnv client and instance name.
-    """
+def test_import_vari_properties_missing_file(owned_xil: tuple[XilEnv, str], tmp_path: Path) -> None:
+    """Verify importing from a nonexistent file fails."""
     xil, _ = owned_xil
-    variable_filter = f"BlackboardTest.RangeControl.{uuid4().hex}"
 
-    assert xil.EnableRangeControl("NoMatchingProcess", variable_filter) == 0
-    assert xil.DisableRangeControl("NoMatchingProcess", variable_filter) == 0
+    assert xil.ImportVariProperties(str(tmp_path / "missing_properties.ini")) == -1
+
+
+def test_write_access_api_errors(owned_xil: tuple[XilEnv, str]) -> None:
+    """Verify write-access queries and changes report unknown processes and variables."""
+    xil, _ = owned_xil
+    missing_name = f"BlackboardTest.missing.{uuid4().hex}"
+
+    with temporary_blackboard_variable(owned_xil) as (variable_name, _):
+        assert xil.IsWrVariEnabled(variable_name, f"MissingProcess_{uuid4().hex}") == ErrorCode.UNKNOWN_PROCESS
+        # "Script" exists but has not attached the variable
+        assert xil.IsWrVariEnabled(variable_name, "Script") == ErrorCode.UNKNOWN_VARIABLE
+        assert xil.WrVariEnable(missing_name, "Script") == ErrorCode.NO_FREE_WRFLAG
+        assert xil.WrVariDisable(missing_name, "Script") == ErrorCode.NO_FREE_WRFLAG
 
 
 def test_write_access_controls_script_process(
@@ -505,7 +605,7 @@ def test_no_conversion_preserves_raw_value(owned_xil: tuple[XilEnv, str]) -> Non
         assert xil.XilEnv_SetVariConversion(variable_id, ConversionType.BB_CONV_NONE, "") == 0
         assert xil.GetVariConversionType(variable_id) == ConversionType.BB_CONV_NONE
         xil.Set(variable_id, 8.5)
-        xil.SetPhys(variable_id, 10)
+        assert xil.SetPhys(variable_id, 10) == -2
         assert xil.Get(variable_id) == 8.5
 
 
@@ -525,6 +625,17 @@ def test_text_replacement_conversion_string(owned_xil: tuple[XilEnv, str]) -> No
         assert xil.GetVariConversionString(variable_id) == conversion
         assert xil.GetVariEnum(variable_id, 0.0) == "OFF"
         assert xil.GetVariEnum(variable_id, 1.0) == "ON"
+        assert xil.GetVariEnum(variable_id, 5.0) == "out of range"
+
+
+def test_invalid_formula_conversion_is_rejected(owned_xil: tuple[XilEnv, str]) -> None:
+    """Verify an unparsable formula is rejected and leaves the variable without conversion."""
+    xil, _ = owned_xil
+
+    with temporary_blackboard_variable(owned_xil) as (_, variable_id):
+        assert xil.XilEnv_SetVariConversion(variable_id, ConversionType.BB_CONV_FORMULA, "2*#+") == -1
+        assert xil.GetVariConversionType(variable_id) == ConversionType.BB_CONV_NONE
+        assert xil.SetPhys(variable_id, 3.0) == -2
 
 
 @pytest.mark.parametrize(

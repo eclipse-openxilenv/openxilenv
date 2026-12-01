@@ -1079,10 +1079,10 @@ class XilEnv:
 				command.extend(["-Instance", Instance])
 			command.extend(["-ini", iniFilePath])
 			if startWithGUI:
-				self.__xilEnvProcess = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+				self.__xilEnvProcess = subprocess.Popen(command)#, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 			else:
 				command.append("-nogui")
-				self.__xilEnvProcess = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+				self.__xilEnvProcess = subprocess.Popen(command)#, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
 			connectionStatus = self.__connectToXilEnv(timeoutInSec, Instance=instanceName)
 

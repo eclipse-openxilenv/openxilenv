@@ -48,7 +48,8 @@ def start_instance(
     xilEnv_installation_path: Path,
     ini_file_path: Path,
 ) -> Generator[Callable[..., StartedInstance], None, None]:
-    """Provide a factory that starts an instance; teardown closes whatever is still running.
+    """
+    Provide a factory that starts an instance; teardown closes whatever is still running.
 
     Args:
         xilEnv_installation_path (Path): Installation path.
@@ -88,7 +89,12 @@ def start_instance(
 
 
 def test_StartWithoutGui_and_disconnectAndCloseXil(start_instance: Callable[..., StartedInstance]) -> None:
-    """Test starting OpenXilEnv without GUI and disconnecting."""
+    """
+    Test starting OpenXilEnv without GUI and disconnecting.
+    
+    Args:
+        start_instance (Callable[..., StartedInstance]): Instance factory.
+    """
 
     instance = start_instance()
     xil = instance.xil
@@ -100,7 +106,12 @@ def test_StartWithoutGui_and_disconnectAndCloseXil(start_instance: Callable[...,
 
 @pytest.mark.skip("GUI currently not working on the virtual machine")
 def test_StartWithGui(start_instance: Callable[..., StartedInstance]) -> None:
-    """Test starting OpenXilEnv with GUI."""
+    """
+    Test starting OpenXilEnv with GUI.
+    
+    Args:
+        start_instance (Callable[..., StartedInstance]): Instance factory.
+    """
 
     instance = start_instance(gui=True)
     xil = instance.xil
@@ -140,7 +151,12 @@ def test_DisconnectAndClose_sets_process_exit_code(
 
 
 def test_TextOut_writes_message_to_script_output(start_instance: Callable[..., StartedInstance]) -> None:
-    """TextOut adds the submitted message to the XilEnv script output."""
+    """
+    TextOut adds the submitted message to the XilEnv script output.
+
+    Args:
+        start_instance (Callable[..., StartedInstance]): Instance factory.
+    """
 
     message = f"TextOut functional test {uuid4().hex}"
     instance = start_instance()
@@ -152,8 +168,50 @@ def test_TextOut_writes_message_to_script_output(start_instance: Callable[..., S
     assert message in (Path.cwd() / "script.msg").read_text(errors="replace")
 
 
+@pytest.mark.parametrize(
+    "error_level, expected_header",
+    [
+        (0, "Information from"),
+        (2, "Information from"),
+        (4, "Critical error in"),
+        (5, "Fatal error in"),
+    ],
+)
+def test_ErrorTextOut_transmits_error_level(
+    start_instance: Callable[..., StartedInstance],
+    error_level: int,
+    expected_header: str,
+) -> None:
+    """
+    ErrorTextOut passes the error level to the server, which selects the message header from it.
+
+    Args:
+        start_instance (Callable[..., StartedInstance]): Instance factory.
+        error_level (int): Error level to send.
+        expected_header (str): Header text the server writes for this level.
+    """
+
+    message = f"ErrorTextOut functional test {uuid4().hex}"
+    instance = start_instance()
+    xil = instance.xil
+    assert instance.process is not None
+    assert xil.isConnected()
+    # Errors are only written to script.msg when this setting is enabled
+    assert xil.ChangeSettings("CONVERT_ERRORS_TO_MESSAGE", "Yes") == 0
+    xil.ErrorTextOut(error_level, message)
+    xil.disconnectAndCloseXil()
+    lines = (Path.cwd() / "script.msg").read_text(errors="replace").splitlines()
+    message_index = next(i for i, line in enumerate(lines) if message in line)
+    assert expected_header in lines[message_index - 1]
+
+
 def test_ChangeSettings_persists_realtime_setting_to_ini(start_instance: Callable[..., StartedInstance]) -> None:
-    """ChangeSettings alters NOT_FASTER_THAN_REALTIME, which is saved to the ini on close."""
+    """
+    ChangeSettings alters NOT_FASTER_THAN_REALTIME, which is saved to the ini on close.
+    
+    Args:
+        start_instance (Callable[..., StartedInstance]): Instance factory.
+    """
 
     setting_line = re.compile(r"^\s*NotFasterThanRealtime\s*=\s*(\S+)\s*$", re.MULTILINE)
     instance = start_instance()
