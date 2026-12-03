@@ -181,7 +181,7 @@ int StartupInit (void * par_Application)
         if (InitRemoteMaster(s_main_ini_val.RemoteMasterName, s_main_ini_val.RemoteMasterPort) != 0) {
             return -1;
         }
-
+        usleep(10000); // sleep for 10ms
         RealtimeSchedulerHelperPid = rm_Init (512 * 1024 * 1024, 0, &Version, &PatchVersion);
         if ((Version != XILENV_VERSION) || (PatchVersion != XILENV_MINOR_VERSION)) {
 #ifdef _WIN32
