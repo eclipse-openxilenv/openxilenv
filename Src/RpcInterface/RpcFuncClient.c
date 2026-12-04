@@ -407,6 +407,7 @@ SCRPCDLL_API int __STDCALL__ XilEnv_ErrorTextOut (int ErrLevel, const char *Text
     Size = sizeof(*Req) + Len;
     Req = (RPC_API_ERROR_TEXT_OUT_MESSAGE*)RemoteProcedureGetTransmitBuffer(Size);
     MEMSET(Req, 0, Size);
+    Req->ErrorLevel = ErrLevel;
     Req->OffsetText = (int32_t)sizeof(*Req) - 1;
     MEMCPY (Req->Data, TextOut, Len);
     Ret = RemoteProcedureCallTransact(SocketOrNamedPipe, Socket, RPC_API_ERROR_TEXT_OUT_CMD, &(Req->Header), Size, &(Ack.Header), sizeof(Ack));
