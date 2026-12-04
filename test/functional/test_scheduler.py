@@ -30,14 +30,15 @@ def test_stop_and_resume_scheduler(owned_xil: tuple[XilEnv, str]) -> None:
     xil, _ = owned_xil
     initial_scheduler_state = xil.SchedulerRunning()
 
-    if initial_scheduler_state == 0:
+    if initial_scheduler_state == 0 and xil.SchedulerRunning() == 0:
         xil.ContinueScheduler()
     assert xil.SchedulerRunning() == 1
     try:
-        xil.StopScheduler()
+        if xil.SchedulerRunning() == 1:
+            xil.StopScheduler()
         assert xil.SchedulerRunning() == 0
     finally:
-        if initial_scheduler_state == 1:
+        if initial_scheduler_state == 1 and xil.SchedulerRunning() == 0:
             xil.ContinueScheduler()
         assert xil.SchedulerRunning() == initial_scheduler_state
 
@@ -53,7 +54,7 @@ def test_advance_exact_number_of_cycles(owned_xil: tuple[XilEnv, str]) -> None:
     initial_scheduler_state = xil.SchedulerRunning()
 
     try:
-        if initial_scheduler_state == 1:
+        if initial_scheduler_state == 1 and xil.SchedulerRunning() == 1:
             xil.StopScheduler()
         assert xil.SchedulerRunning() == 0
         before = xil.readSignal("XilEnv.CycleCounter")
@@ -62,5 +63,5 @@ def test_advance_exact_number_of_cycles(owned_xil: tuple[XilEnv, str]) -> None:
         assert after - before == 3
         assert xil.SchedulerRunning() == 0
     finally:
-        if initial_scheduler_state == 1:
+        if initial_scheduler_state == 1 and xil.SchedulerRunning() == 0:
             xil.ContinueScheduler()

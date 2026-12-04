@@ -139,7 +139,7 @@ def _verify_process_equation_add_and_delete(
                     f"{second_variable} = 271;\n", encoding="utf-8"
                 )
 
-                if initial_scheduler_state == 1:
+                if initial_scheduler_state == 1 and xil.SchedulerRunning() == 1:
                     xil.StopScheduler()
                 assert xil.SchedulerRunning() == 0
 

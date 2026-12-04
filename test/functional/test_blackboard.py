@@ -250,10 +250,11 @@ def test_write_frame_wait_read_frame(owned_xil: tuple[XilEnv, str]) -> None:
         with temporary_blackboard_variable(owned_xil) as (second_name, second_id):
             try:
                 xil.attachVariables([first_name, second_name])
-                xil.StopScheduler()
+                if initial_scheduler_state == 1 and xil.SchedulerRunning() == 1:
+                    xil.StopScheduler()
                 assert xil.WriteFrameWaitReadFrame([first_id, second_id], [1.23, 4.56]) == [1.23, 4.56]
             finally:
-                if initial_scheduler_state == 1:
+                if initial_scheduler_state == 1 and xil.SchedulerRunning() == 0:
                     xil.ContinueScheduler()
 
 
@@ -264,14 +265,14 @@ def test_write_frame_wait_read_frame_fails_while_scheduler_running(owned_xil: tu
 
     with temporary_blackboard_variable(owned_xil) as (_, variable_id):
         try:
-            if initial_scheduler_state == 0:
+            if initial_scheduler_state == 0 and xil.SchedulerRunning() == 0:
                 xil.ContinueScheduler()
             assert xil.SchedulerRunning() == 1
             xil.Set(variable_id, 2.5)
             assert xil.WriteFrameWaitReadFrame([variable_id], [7.75]) == -1
             assert xil.Get(variable_id) == 2.5
         finally:
-            if initial_scheduler_state == 0:
+            if initial_scheduler_state == 0 and xil.SchedulerRunning() == 1:
                 xil.StopScheduler()
 
 
