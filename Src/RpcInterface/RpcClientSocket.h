@@ -37,6 +37,7 @@ int RemoteProcedureCallTransact (int par_SocketOrNamedPipe, HANDLE par_Socket, u
                                  int par_MaxReceiveBytes);
 
 
+// The caller must already hold the RPC mutex.
 void *RemoteProcedureGetReceiveBuffer(int par_NeededSize);
 void *RemoteProcedureGetTransmitBuffer(int par_NeededSize);
 

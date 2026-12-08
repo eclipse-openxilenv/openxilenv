@@ -82,6 +82,7 @@ static int RpcThreadBuffersPos;
 #ifdef _WIN32
 static HANDLE RpcMutex;
 #else
+// Intentionally non-recursive: RpcMutex must never be locked twice by the same thread.
 static pthread_mutex_t RpcMutex = PTHREAD_MUTEX_INITIALIZER;
 #endif
 static int RpcMutexInitFlag;
@@ -117,12 +118,14 @@ static void UnlockMutex()
 #endif
 }
 
-static int GetThreadReceiveBufferNo(void)
+static int GetThreadReceiveOrTransmitBufferNo(int par_LockMutex)
 {
     int x;
     int Ret = -1;
     unsigned int ThreadId = GetCurrentThreadId();
-    LockMutex();
+    if (par_LockMutex) {
+        LockMutex();
+    }
     for (x = 0; x < RpcThreadBuffersPos; x++) {
         if(RpcThreadBuffers[x].ThreadId == ThreadId) {
             Ret = x;
@@ -166,7 +169,9 @@ static int GetThreadReceiveBufferNo(void)
         goto __OUT;
     }
 __OUT:
-    UnlockMutex();
+    if (par_LockMutex) {
+        UnlockMutex();
+    }
     return Ret;
 }
 
@@ -460,9 +465,10 @@ int RemoteProcedureCallTransact (int par_SocketOrNamedPipe, HANDLE par_Socket, u
     return -1;
 }
 
+// The caller must already hold RpcMutex (see RemoteProcedureCallTransactDynBuf()).
 void *RemoteProcedureGetReceiveBuffer(int par_NeededSize)
 {
-    int BufferNo = GetThreadReceiveBufferNo();
+    int BufferNo = GetThreadReceiveOrTransmitBufferNo(0);
     if (BufferNo < 0) return NULL;
     if (par_NeededSize > RpcThreadBuffers[BufferNo].ReceiveBufferSize) {
         RpcThreadBuffers[BufferNo].ReceiveBufferSize = par_NeededSize;
@@ -476,7 +482,7 @@ void *RemoteProcedureGetReceiveBuffer(int par_NeededSize)
 
 void *RemoteProcedureGetTransmitBuffer(int par_NeededSize)
 {
-    int BufferNo = GetThreadReceiveBufferNo();
+    int BufferNo = GetThreadReceiveOrTransmitBufferNo(1);
     if (BufferNo < 0) return NULL;
     if (par_NeededSize > RpcThreadBuffers[BufferNo].TransmitBufferSize) {
         RpcThreadBuffers[BufferNo].TransmitBufferSize = par_NeededSize;
@@ -488,7 +494,7 @@ void *RemoteProcedureGetTransmitBuffer(int par_NeededSize)
     return RpcThreadBuffers[BufferNo].TransmitBuffer;
 }
 
-int ReceiveFromRemoteProcedureCallServerDynBuf (int par_SocketOrNamedPipe, HANDLE par_Socket, RPC_API_BASE_MESSAGE_ACK **ret_ptrToData)
+static int ReceiveFromRemoteProcedureCallServerDynBuf (int par_SocketOrNamedPipe, HANDLE par_Socket, RPC_API_BASE_MESSAGE_ACK **ret_ptrToData)
 {
     char *dyn_buffer;
     int receive_message_size = 0;
