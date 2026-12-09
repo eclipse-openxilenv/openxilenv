@@ -3796,15 +3796,14 @@ class XilEnv:
 		else:
 			return -1
 
-	def StopCANRecorder (self):
-		def StopCANRecorder(self) -> int:
-			"""
-			Stop the CAN message recording.
+	def StopCANRecorder(self) -> int:
+		"""
+		Stop the CAN message recording.
 
-			Returns:
-				int: 0 on success, -1 on failure.
-			"""
-			return self.__lib.XilEnv_StopCANRecorder()
+		Returns:
+			int: 0 on success, -1 on failure.
+		"""
+		return self.__lib.XilEnv_StopCANRecorder()
 
 # A2lLink
 
