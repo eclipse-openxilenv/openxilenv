@@ -20,7 +20,7 @@
 
 #define XILENV_VERSION              0
 #define XILENV_MINOR_VERSION        9
-#define XILENV_PATCH_VERSION        2
+#define XILENV_PATCH_VERSION        3
 
 #define SC_MAX_LABEL_SIZE         512
 #define SC_MAX_UNIT_SIZE           64
