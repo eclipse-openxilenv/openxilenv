@@ -161,6 +161,13 @@ Start openXilEnv with the GUI using the specified INI file.
 
 None
 
+##### Raises
+
+| Exception | Description |
+|-----------|-------------|
+| XilEnvConnectionError | if no connection could be established; the started process is stopped |
+| OSError | if the openXilEnv process cannot be started |
+
 ---
 
 #### startWithoutGui
@@ -185,6 +192,13 @@ Start openXilEnv without the GUI using the specified INI file.
 ##### Return
 
 None
+
+##### Raises
+
+| Exception | Description |
+|-----------|-------------|
+| XilEnvConnectionError | if no connection could be established; the started process is stopped |
+| OSError | if the openXilEnv process cannot be started |
 
 ---
 
@@ -2147,7 +2161,8 @@ Write a frame of values to multiple variables by their IDs.
 | Return Value | Description |
 |--------------|-------------|
 | 0 | if successful |
-| -1 | otherwise |
+| -1 | if not connected or the list lengths differ |
+| other | error code of the library |
 
 ---
 
@@ -2156,7 +2171,7 @@ Write a frame of values to multiple variables by their IDs.
 ##### Signature
 
 ```python
-def ReadFrame(self, vidList: list[int]) -> list[float]:
+def ReadFrame(self, vidList: list[int]) -> list[float] | int:
 ```
 
 ##### Description
@@ -2174,7 +2189,7 @@ Read a frame of values from multiple variables by their IDs.
 | Return Value | Description |
 |--------------|-------------|
 | list[float] | List of variable values |
-| -1 | if not connected |
+| -1 | if not connected or the read fails |
 
 ---
 
@@ -3175,7 +3190,7 @@ Set the raw value of a symbol for a given process.
 ##### Signature
 
 ```python
-def SetSymbolRawEx(self, Symbol: str, Process: str, Value) -> None:
+def SetSymbolRawEx(self, Symbol: str, Process: str, Value) -> int:
 ```
 
 ##### Description
@@ -3192,7 +3207,11 @@ Set the raw value of a symbol for a given process using Python value type.
 
 ##### Return
 
-None
+| Return Value | Description |
+|--------------|-------------|
+| 0 | if successful |
+| -1 | if not connected or the symbol type is unknown |
+| other | error code of the library |
 
 ---
 
@@ -3368,6 +3387,7 @@ Set the startup state for a CAN channel.
 ```python
 def TransmitCAN(
     self,
+    Channel: int,
     Id: int,
     Ext: int,
     Size: int,
@@ -3390,10 +3410,42 @@ Transmit a standard CAN message.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
+| Channel | int | CAN channel number. |
 | Id | int | CAN message ID. |
 | Ext | int | Extended ID flag. |
 | Size | int | Data length. |
 | Data0-Data7 | int | Data bytes. |
+
+##### Return
+
+| Return Value | Description |
+|--------------|-------------|
+| 0 | on success |
+| -1 | on failure |
+
+---
+
+#### TransmitCANFd
+
+##### Signature
+
+```python
+def TransmitCANFd(self, Channel: int, Id: int, Ext: int, Size: int, Data: bytes) -> int:
+```
+
+##### Description
+
+Transmit a CAN FD message.
+
+##### Parameter
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| Channel | int | CAN channel number. |
+| Id | int | CAN message ID. |
+| Ext | int | Extended ID flag. |
+| Size | int | Data length. Limited to the length of Data. |
+| Data | bytes | Data bytes. |
 
 ##### Return
 

@@ -1,4 +1,3 @@
-
 # Copyright (c) 2024 Contributors to the Eclipse Foundation
 #
 # This program and the accompanying materials are made available under the
@@ -190,7 +189,7 @@ class XilEnv:
 		self.__lib.XilEnv_StartProcessEx.argtypes = [ct.c_char_p, ct.c_int,  ct.c_int, ct.c_short, ct.c_int, ct.c_char_p, ct.c_char_p, ct.c_int, ct.c_int, ct.c_int, ct.c_int, ct.c_int, ct.c_int, ct.c_char_p, ct.c_int, ct.c_char_p, ct.c_int, ct.c_int]
 
 		self.__lib.XilEnv_StartProcessEx2.restype = ct.c_int
-		self.__lib.XilEnv_StartProcessEx2.argtypes = [ct.c_char_p, ct.c_int,  ct.c_int, ct.c_short, ct.c_int, ct.c_char_p, ct.c_char_p, ct.c_uint, ct.c_char_p, ct.c_int, ct.c_int, ct.c_int, ct.c_int, ct.c_int, ct.c_int, ct.c_char_p, ct.c_int, ct.c_char_p, ct.c_int, ct.c_int]
+		self.__lib.XilEnv_StartProcessEx2.argtypes = [ct.c_char_p, ct.c_int,  ct.c_int, ct.c_short, ct.c_int, ct.c_char_p, ct.c_char_p, ct.c_int, ct.c_char_p, ct.c_int, ct.c_int, ct.c_int, ct.c_int, ct.c_int, ct.c_int, ct.c_char_p, ct.c_int, ct.c_char_p, ct.c_int, ct.c_int]
 
 		self.__lib.XilEnv_StopProcess.restype = ct.c_int
 		self.__lib.XilEnv_StopProcess.argtypes = [ct.c_char_p]
@@ -457,13 +456,13 @@ class XilEnv:
 
 # CCP
 		self.__lib.XilEnv_LoadCCPConfig.restype = ct.c_int
-		self.__lib.XilEnv_LoadCCPConfig.argtypes = [ct.c_char_p]
+		self.__lib.XilEnv_LoadCCPConfig.argtypes = [ct.c_int, ct.c_char_p]
 
 		self.__lib.XilEnv_StartCCPBegin.restype = ct.c_int
 		self.__lib.XilEnv_StartCCPBegin.argtypes = [ct.c_int]
 
 		self.__lib.XilEnv_StartCCPAddVar.restype = ct.c_int
-		self.__lib.XilEnv_StartCCPAddVar.argtypes = [ct.c_char_p]
+		self.__lib.XilEnv_StartCCPAddVar.argtypes = [ct.c_int, ct.c_char_p]
 
 		self.__lib.XilEnv_StartCCPEnd.restype = ct.c_int
 		self.__lib.XilEnv_StartCCPEnd.argtypes = [ct.c_int]
@@ -555,10 +554,10 @@ class XilEnv:
 
 # CAN bit error
 		self.__lib.XilEnv_SetCanErr.restype = ct.c_int
-		self.__lib.XilEnv_SetCanErr.argtypes = [ct.c_int, ct.c_int, ct.c_int, ct.c_int, ct.c_char_p, ct.c_int, ct.c_int64]
+		self.__lib.XilEnv_SetCanErr.argtypes = [ct.c_int, ct.c_int, ct.c_int, ct.c_int, ct.c_char_p, ct.c_uint32, ct.c_uint64]
 
 		self.__lib.XilEnv_SetCanErrSignalName.restype = ct.c_int
-		self.__lib.XilEnv_SetCanErrSignalName.argtypes = [ct.c_int, ct.c_int, ct.c_char_p, ct.c_int, ct.c_int64]
+		self.__lib.XilEnv_SetCanErrSignalName.argtypes = [ct.c_int, ct.c_int, ct.c_char_p, ct.c_uint32, ct.c_uint64]
 
 		self.__lib.XilEnv_ClearCanErr.restype = ct.c_int
 		self.__lib.XilEnv_ClearCanErr.argtypes = None
@@ -599,7 +598,7 @@ class XilEnv:
 		self.__lib.XilEnv_SetDataToLink.argtypes = [ct.c_int, ct.c_int, ct.c_void_p, ct.POINTER(ct.c_char_p)]
 
 		self.__lib.XilEnv_ReferenceMeasurementToBlackboard.restype = ct.c_int
-		self.__lib.XilEnv_ReferenceMeasurementToBlackboard = [ct.c_int, ct.c_int, ct.c_int]
+		self.__lib.XilEnv_ReferenceMeasurementToBlackboard.argtypes = [ct.c_int, ct.c_int, ct.c_int]
 
 # A2LLinks helper
 		self.__lib.XilEnv_GetLinkDataType.restype = ct.c_int
@@ -652,7 +651,7 @@ class XilEnv:
 		self.__lib.XilEnv_GetLinkSingleValueDataUint.argtypes = [ct.c_void_p]
 
 		self.__lib.XilEnv_SetLinkSingleValueDataUint.restype = ct.c_int
-		self.__lib.XilEnv_SetLinkSingleValueDataUint.argtypes = [ct.c_void_p, ct.c_int64]
+		self.__lib.XilEnv_SetLinkSingleValueDataUint.argtypes = [ct.c_void_p, ct.c_uint64]
 
 		self.__lib.XilEnv_GetLinkSingleValueDataString.restype = ct.c_int
 		self.__lib.XilEnv_GetLinkSingleValueDataString.argtypes = [ct.c_void_p, ct.POINTER(ct.c_char), ct.c_int]
@@ -1028,14 +1027,18 @@ class XilEnv:
 		int
 			Connection status (0 if successful, nonzero otherwise).
 		"""
-		connectionStatus = -1
-		while timeoutInSec:
+		deadline = time.monotonic() + max(0, timeoutInSec)
+
+		while True:
 			connectionStatus = self.ConnectToInstance("", Instance)
-			if connectionStatus == 0 or timeoutInSec == 0:
+			if connectionStatus == 0:
 				return connectionStatus
-			timeoutInSec -= 1
-			time.sleep(1)
-		return connectionStatus
+
+			remaining = deadline - time.monotonic()
+			if remaining <= 0:
+				return connectionStatus
+
+			time.sleep(min(1.0, remaining))
 
 	def __start(self, iniFilePath: str, startWithGUI: bool, timeoutInSec: int, *, Instance: str = "") -> None:
 		"""
@@ -1058,32 +1061,36 @@ class XilEnv:
 
 		Raises
 		------
-		SystemExit
-			If connection to openXilEnv fails or an exception occurs.
+		XilEnvConnectionError
+			If no connection to the started openXilEnv process could be established. The started process is stopped.
+		OSError
+			If the openXilEnv process cannot be started.
 		"""
-		try:
-			instanceName = Instance or os.environ.get("XilEnv_Instance", "")
-			command = [self.__xilEnvGuiExePath if startWithGUI else self.__xilEnvExePath]
-			if Instance:
-				command.extend(["-Instance", Instance])
-			command.extend(["-ini", iniFilePath])
-			if startWithGUI:
-				self.__xilEnvProcess = subprocess.Popen(command)
-			else:
-				command.append("-nogui")
-				self.__xilEnvProcess = subprocess.Popen(command)
+		instanceName = Instance or os.environ.get("XilEnv_Instance", "")
+		command = [self.__xilEnvGuiExePath if startWithGUI else self.__xilEnvExePath]
+		if Instance:
+			command.extend(["-Instance", Instance])
+		command.extend(["-ini", iniFilePath])
+		if not startWithGUI:
+			command.append("-nogui")
+		self.__xilEnvProcess = subprocess.Popen(command)
 
-			connectionStatus = self.__connectToXilEnv(timeoutInSec, Instance=instanceName)
+		connectionStatus = self.__connectToXilEnv(timeoutInSec, Instance=instanceName)
 
-			if connectionStatus == 0:
-				print("Python has been successfully connected to XilEnv")
-				time.sleep(1)  # Wait a moment to ensure stability
-				self.__attachDefaultXilEnvVariables()
-				return
-			else:
-				print("Could not connect to openXilEnv")
-		except Exception as e:
-			print(e)
+		if connectionStatus != 0:
+			process = self.__xilEnvProcess
+			self.__xilEnvProcess = None
+			process.terminate()
+			try:
+				process.wait(timeout=10)
+			except subprocess.TimeoutExpired:
+				process.kill()
+				process.wait()
+			raise XilEnvConnectionError(f"Could not connect to openXilEnv (status {connectionStatus})")
+
+		print("Python has been successfully connected to XilEnv")
+		time.sleep(1)  # Wait a moment to ensure stability
+		self.__attachDefaultXilEnvVariables()
 
 	def ConnectTo(self, Address: str) -> int:
 		"""
@@ -1552,7 +1559,7 @@ class XilEnv:
 			0 if successful, -1 otherwise.
 		"""
 		if (self.__SuccessfulConnected == 1):
-			return self.__lib.XilEnv_StartProcessEx(
+			return self.__lib.XilEnv_StartProcessEx2(
 				self.c_str(ProcessName), Prio, Cycle, Delay, Timeout, self.c_str(SVLFile), self.c_str(A2LFile), A2LFlags,
 				self.c_str(BBPrefix), UseRangeControl, RangeControlBeforeActiveFlags, RangeControlBehindActiveFlags,
 				RangeControlStopSchedFlag, RangeControlOutput, RangeErrorCounterFlag, self.c_str(RangeErrorCounter),
@@ -2380,18 +2387,17 @@ class XilEnv:
 			valueList (list[float]): List of values to write.
 
 		Returns:
-			int: 0 if successful, -1 otherwise.
+			int: 0 if successful, -1 if not connected or input lengths differ, otherwise the error code of the library.
 		"""
 		if (self.__SuccessfulConnected == 1) and len(vidList) == len(valueList):
 			listSize = len(vidList)
 			vidArray = (ct.c_int * listSize)(*vidList)
 			valueArray = (ct.c_double * listSize)(*valueList)
-			self.__lib.XilEnv_WriteFrame(vidArray, None, valueArray, listSize)
-			return 0
+			return self.__lib.XilEnv_WriteFrame(vidArray, None, valueArray, listSize)
 		else:
 			return -1
 
-	def ReadFrame(self, vidList: list[int]) -> list[float]:
+	def ReadFrame(self, vidList: list[int]) -> list[float] | int:
 		"""
 		Read a frame of values from multiple variables by their IDs.
 
@@ -2399,13 +2405,14 @@ class XilEnv:
 			vidList (list[int]): List of variable IDs.
 
 		Returns:
-			list[float]: List of variable values, or -1 if not connected.
+			list[float] | int: List of variable values; -1 if not connected or the operation fails.
 		"""
 		if self.__SuccessfulConnected == 1:
 			listSize = len(vidList)
 			vidArray = (ct.c_int * listSize)(*vidList)
 			valueArrayToReturn = (ct.c_double * listSize)()
-			self.__lib.XilEnv_GetFrame(vidArray, None, valueArrayToReturn, listSize)
+			if self.__lib.XilEnv_GetFrame(vidArray, None, valueArrayToReturn, listSize) != 0:
+				return -1
 			return list(valueArrayToReturn)
 		else:
 			return -1
@@ -2579,7 +2586,7 @@ class XilEnv:
 		else:
 			return ""
 
-	def XilEnv_SetVariConversion(self, Vid: int, ConversionType: int, Conversion: str) -> int:
+	def SetVariConversion(self, Vid: int, ConversionType: int, Conversion: str) -> int:
 		"""
 		Set the conversion for a variable by its ID.
 
@@ -2595,6 +2602,9 @@ class XilEnv:
 			return self.__lib.XilEnv_SetVariConversion(Vid, ConversionType, self.c_str(Conversion))
 		else:
 			return -1
+
+	# Deprecated alias kept for backward compatibility
+	XilEnv_SetVariConversion = SetVariConversion
 
 	def GetVariType(self, Vid: int) -> int:
 		"""
@@ -3025,9 +3035,9 @@ class XilEnv:
 				return Data.f
 			elif (DataType==7): # double
 				return Data.d
-			elif (DataType==36): # int64_t
+			elif (DataType==34): # int64_t
 				return Data.qw
-			elif (DataType==37): # uint64_t
+			elif (DataType==35): # uint64_t
 				return Data.uqw
 			else:
 				return None
@@ -3053,7 +3063,7 @@ class XilEnv:
 		else:
 			return -1
 
-	def SetSymbolRawEx(self, Symbol: str, Process: str, Value) -> None:
+	def SetSymbolRawEx(self, Symbol: str, Process: str, Value) -> int:
 		"""
 		Set the raw value of a symbol for a given process using Python value type.
 
@@ -3061,6 +3071,9 @@ class XilEnv:
 			Symbol (str): Symbol name.
 			Process (str): Process name.
 			Value: Value to set (type will be mapped to BB_VARI).
+
+		Returns:
+			int: 0 if successful, -1 if not connected or the symbol type is unknown, otherwise the error code of the library.
 		"""
 		if self.__SuccessfulConnected == 1:
 			Data = (BB_VARI)()
@@ -3081,9 +3094,9 @@ class XilEnv:
 				Data.f = Value
 			elif (DataType==7): # double
 				Data.d = Value
-			elif (DataType==36): # int64_t
+			elif (DataType==34): # int64_t
 				Data.qw =Value
-			elif (DataType==37): # uint64_t
+			elif (DataType==35): # uint64_t
 				Data.uqw = Value
 			else:
 				return -1
@@ -3184,6 +3197,7 @@ class XilEnv:
 
 	def TransmitCAN(
 		self,
+		Channel: int,
 		Id: int,
 		Ext: int,
 		Size: int,
@@ -3200,6 +3214,7 @@ class XilEnv:
 		Transmit a standard CAN message.
 
 		Args:
+			Channel (int): CAN channel number.
 			Id (int): CAN message ID.
 			Ext (int): Extended ID flag.
 			Size (int): Data length.
@@ -3209,18 +3224,19 @@ class XilEnv:
 			int: 0 on success, -1 on failure.
 		"""
 		if self.__SuccessfulConnected == 1:
-			return self.__lib.XilEnv_TransmitCAN(self, Id, Ext, Size, Data0, Data1, Data2, Data3, Data4, Data5, Data6, Data7)
+			return self.__lib.XilEnv_TransmitCAN(Channel, Id, Ext, Size, Data0, Data1, Data2, Data3, Data4, Data5, Data6, Data7)
 		else:
 			return -1
 
-	def XilEnv_TransmitCANFd(self, Id: int, Ext: int, Size: int, Data: bytes) -> int:
+	def TransmitCANFd(self, Channel: int, Id: int, Ext: int, Size: int, Data: bytes) -> int:
 		"""
 		Transmit a CAN FD message.
 
 		Args:
+			Channel (int): CAN channel number.
 			Id (int): CAN message ID.
 			Ext (int): Extended ID flag.
-			Size (int): Data length.
+			Size (int): Data length. Limited to the length of Data.
 			Data (bytes): Data bytes.
 
 		Returns:
@@ -3229,9 +3245,13 @@ class XilEnv:
 		if self.__SuccessfulConnected == 1:
 			if Size > len(Data):
 				Size = len(Data)
-			return self.__lib.XilEnv_TransmitCANFd(self, Id, Ext, Size, Data)
+			DataArray = (ct.c_ubyte * max(len(Data), 1)).from_buffer_copy(bytes(Data) or b"\x00")
+			return self.__lib.XilEnv_TransmitCANFd(Channel, Id, Ext, Size, DataArray)
 		else:
 			return -1
+
+	# Deprecated alias kept for backward compatibility
+	XilEnv_TransmitCANFd = TransmitCANFd
 
 # CAN-Message-Queues (FIFO's)
 
@@ -3386,7 +3406,7 @@ class XilEnv:
 			int: 0 on success, -1 on failure.
 		"""
 		if self.__SuccessfulConnected == 1:
-			return self.__lib.XilEnv_LoadCCPConfig(self.c_str(CcpFile), Connection)
+			return self.__lib.XilEnv_LoadCCPConfig(Connection, self.c_str(CcpFile))
 		else:
 			return -1
 
@@ -3525,7 +3545,7 @@ class XilEnv:
 			int: 0 on success, -1 on failure.
 		"""
 		if self.__SuccessfulConnected == 1:
-			return self.__lib.XilEnv_LoadXCPConfig(self.c_str(XcpFile), Connection)
+			return self.__lib.XilEnv_LoadXCPConfig(Connection, self.c_str(XcpFile))
 		else:
 			return -1
 
@@ -3739,7 +3759,7 @@ class XilEnv:
 		else:
 			return -1
 
-	def XilEnv_ResetAllCanSignalConversion(self, Channel: int, Id: int) -> int:
+	def ResetAllCanSignalConversion(self, Channel: int, Id: int) -> int:
 		"""
 		Reset all conversion formulas for a CAN message.
 
@@ -3754,6 +3774,9 @@ class XilEnv:
 			return self.__lib.XilEnv_ResetAllCanSignalConversion(Channel, Id)
 		else:
 			return -1
+
+	# Deprecated alias kept for backward compatibility
+	XilEnv_ResetAllCanSignalConversion = ResetAllCanSignalConversion
 
 # CAN Recorder
 	def StartCANRecorder(
@@ -3803,7 +3826,10 @@ class XilEnv:
 		Returns:
 			int: 0 on success, -1 on failure.
 		"""
-		return self.__lib.XilEnv_StopCANRecorder()
+		if self.__SuccessfulConnected == 1:
+			return self.__lib.XilEnv_StopCANRecorder()
+		else:
+			return -1
 
 # A2lLink
 

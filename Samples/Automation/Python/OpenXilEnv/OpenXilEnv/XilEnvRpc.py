@@ -417,7 +417,7 @@ class XilEnvRpc:
                                                      ct.c_int, ct.c_int, ct.c_int, ct.c_int, ct.c_int, ct.c_int, ct.c_char_p, ct.c_int, ct.c_char_p, ct.c_int, ct.c_int]
 
         self.__Dll.XilEnv_StartProcessEx2.restype = ct.c_int
-        self.__Dll.XilEnv_StartProcessEx2.argtypes = [ct.c_char_p, ct.c_int,  ct.c_int, ct.c_short, ct.c_int, ct.c_char_p, ct.c_char_p, ct.c_uint,
+        self.__Dll.XilEnv_StartProcessEx2.argtypes = [ct.c_char_p, ct.c_int,  ct.c_int, ct.c_short, ct.c_int, ct.c_char_p, ct.c_char_p, ct.c_int,
                                                       ct.c_char_p, ct.c_int, ct.c_int, ct.c_int, ct.c_int, ct.c_int, ct.c_int, ct.c_char_p, ct.c_int, ct.c_char_p, ct.c_int, ct.c_int]
 
         self.__Dll.XilEnv_StopProcess.restype = ct.c_int
@@ -634,14 +634,17 @@ class XilEnvRpc:
         self.__Dll.XilEnv_DisableRangeControl.argtypes = [ct.c_char_p, ct.c_char_p]
 
         self.__Dll.XilEnv_WriteFrame.restype = ct.c_int
-        self.__Dll.XilEnv_WriteFrame.argtypes = [ct.POINTER(ct.c_int), ct.POINTER(ct.c_double), ct.c_int]
+        self.__Dll.XilEnv_WriteFrame.argtypes = [ct.POINTER(ct.c_int), ct.POINTER(ct.c_byte),
+                                                ct.POINTER(ct.c_double), ct.c_int]
 
         self.__Dll.XilEnv_GetFrame.restype = ct.c_int
-        self.__Dll.XilEnv_GetFrame.argtypes = [ct.POINTER(ct.c_int), ct.POINTER(ct.c_double), ct.c_int]
+        self.__Dll.XilEnv_GetFrame.argtypes = [ct.POINTER(ct.c_int), ct.POINTER(ct.c_byte),
+                                               ct.POINTER(ct.c_double), ct.c_int]
 
         self.__Dll.XilEnv_WriteFrameWaitReadFrame.restype = ct.c_int
-        self.__Dll.XilEnv_WriteFrameWaitReadFrame.argtypes = [ct.POINTER(ct.c_int), ct.POINTER(
-            ct.c_double), ct.c_int, ct.POINTER(ct.c_int), ct.POINTER(ct.c_double), ct.c_int]
+        self.__Dll.XilEnv_WriteFrameWaitReadFrame.argtypes = [
+            ct.POINTER(ct.c_int), ct.POINTER(ct.c_byte), ct.POINTER(ct.c_double), ct.c_int,
+            ct.POINTER(ct.c_int), ct.POINTER(ct.c_byte), ct.POINTER(ct.c_double), ct.c_int]
 
         self.__Dll.XilEnv_ReferenceSymbol.restype = ct.c_int
         self.__Dll.XilEnv_ReferenceSymbol.argtypes = [ct.c_char_p, ct.c_char_p, ct.c_char_p, ct.c_char_p,
@@ -687,13 +690,13 @@ class XilEnvRpc:
 
 # CCP
         self.__Dll.XilEnv_LoadCCPConfig.restype = ct.c_int
-        self.__Dll.XilEnv_LoadCCPConfig.argtypes = [ct.c_char_p]
+        self.__Dll.XilEnv_LoadCCPConfig.argtypes = [ct.c_int, ct.c_char_p]
 
         self.__Dll.XilEnv_StartCCPBegin.restype = ct.c_int
         self.__Dll.XilEnv_StartCCPBegin.argtypes = [ct.c_int]
 
         self.__Dll.XilEnv_StartCCPAddVar.restype = ct.c_int
-        self.__Dll.XilEnv_StartCCPAddVar.argtypes = [ct.c_char_p]
+        self.__Dll.XilEnv_StartCCPAddVar.argtypes = [ct.c_int, ct.c_char_p]
 
         self.__Dll.XilEnv_StartCCPEnd.restype = ct.c_int
         self.__Dll.XilEnv_StartCCPEnd.argtypes = [ct.c_int]
@@ -782,10 +785,11 @@ class XilEnvRpc:
 
 # CAN bit error
         self.__Dll.XilEnv_SetCanErr.restype = ct.c_int
-        self.__Dll.XilEnv_SetCanErr.argtypes = [ct.c_int, ct.c_int, ct.c_int, ct.c_int, ct.c_char_p, ct.c_int, ct.c_int64]
+        self.__Dll.XilEnv_SetCanErr.argtypes = [ct.c_int, ct.c_int, ct.c_int, ct.c_int, ct.c_char_p,
+                                               ct.c_uint32, ct.c_uint64]
 
         self.__Dll.XilEnv_SetCanErrSignalName.restype = ct.c_int
-        self.__Dll.XilEnv_SetCanErrSignalName.argtypes = [ct.c_int, ct.c_int, ct.c_char_p, ct.c_int, ct.c_int64]
+        self.__Dll.XilEnv_SetCanErrSignalName.argtypes = [ct.c_int, ct.c_int, ct.c_char_p, ct.c_uint32, ct.c_uint64]
 
         self.__Dll.XilEnv_ClearCanErr.restype = ct.c_int
         self.__Dll.XilEnv_ClearCanErr.argtypes = None
@@ -828,7 +832,7 @@ class XilEnvRpc:
         self.__Dll.XilEnv_SetDataToLink.argtypes = [ct.c_int, ct.c_int, ct.c_void_p, ct.POINTER(ct.c_char_p)]
 
         self.__Dll.XilEnv_ReferenceMeasurementToBlackboard.restype = ct.c_int
-        self.__Dll.XilEnv_ReferenceMeasurementToBlackboard = [ct.c_int, ct.c_int, ct.c_int]
+        self.__Dll.XilEnv_ReferenceMeasurementToBlackboard.argtypes = [ct.c_int, ct.c_int, ct.c_int]
 
 # A2LLinks helper
         self.__Dll.XilEnv_GetLinkDataType.restype = ct.c_int
@@ -881,7 +885,7 @@ class XilEnvRpc:
         self.__Dll.XilEnv_GetLinkSingleValueDataUint.argtypes = [ct.c_void_p]
 
         self.__Dll.XilEnv_SetLinkSingleValueDataUint.restype = ct.c_int
-        self.__Dll.XilEnv_SetLinkSingleValueDataUint.argtypes = [ct.c_void_p, ct.c_int64]
+        self.__Dll.XilEnv_SetLinkSingleValueDataUint.argtypes = [ct.c_void_p, ct.c_uint64]
 
         self.__Dll.XilEnv_GetLinkSingleValueDataString.restype = ct.c_int
         self.__Dll.XilEnv_GetLinkSingleValueDataString.argtypes = [ct.c_void_p, ct.POINTER(ct.c_char), ct.c_int]
@@ -1365,7 +1369,7 @@ class XilEnvRpc:
             vidArray = (ct.c_int * listSize)(*vidList)
             valueArray = (ct.c_double * listSize)(*valueList)
 
-            self.__Dll.XilEnv_WriteFrame(vidArray, valueArray, listSize)
+            return self.__Dll.XilEnv_WriteFrame(vidArray, None, valueArray, listSize)
         else:
             return -1
 
@@ -1375,7 +1379,8 @@ class XilEnvRpc:
             vidArray = (ct.c_int * listSize)(*vidList)
             valueArrayToReturn = (ct.c_double * listSize)()
 
-            self.__Dll.XilEnv_GetFrame(vidArray, valueArrayToReturn, listSize)
+            if self.__Dll.XilEnv_GetFrame(vidArray, None, valueArrayToReturn, listSize) != 0:
+                return -1
 
             return list(valueArrayToReturn)
         else:
@@ -1683,17 +1688,18 @@ class XilEnvRpc:
         else:
             return -1
 
-    def TransmitCAN(self, Id, Ext, Size, Data0, Data1, Data2, Data3, Data4, Data5, Data6, Data7):
+    def TransmitCAN(self, Channel, Id, Ext, Size, Data0, Data1, Data2, Data3, Data4, Data5, Data6, Data7):
         if (self.__SuccessfulConnected == 1):
-            return self.__Dll.XilEnv_TransmitCAN(self, Id, Ext, Size, Data0, Data1, Data2, Data3, Data4, Data5, Data6, Data7)
+            return self.__Dll.XilEnv_TransmitCAN(Channel, Id, Ext, Size, Data0, Data1, Data2, Data3, Data4, Data5, Data6, Data7)
         else:
             return -1
 
-    def XilEnv_TransmitCANFd(self, Id, Ext, Size, Data):
+    def XilEnv_TransmitCANFd(self, Channel, Id, Ext, Size, Data):
         if (self.__SuccessfulConnected == 1):
             if (Size > len(Data)):
                 Size = len(Data)
-            return self.__Dll.XilEnv_TransmitCANFd(self, Id, Ext, Size, Data)
+            DataArray = (ct.c_ubyte * max(len(Data), 1)).from_buffer_copy(bytes(Data) or b"\x00")
+            return self.__Dll.XilEnv_TransmitCANFd(Channel, Id, Ext, Size, DataArray)
         else:
             return -1
 
@@ -1756,7 +1762,7 @@ class XilEnvRpc:
 # CCP
     def LoadCCPConfig(self, Connection, CcpFile):
         if (self.__SuccessfulConnected == 1):
-            return self.__Dll.XilEnv_LoadCCPConfig(self.c_str(CcpFile), Connection)
+            return self.__Dll.XilEnv_LoadCCPConfig(Connection, self.c_str(CcpFile))
         else:
             return -1
 
@@ -1811,7 +1817,7 @@ class XilEnvRpc:
 # XCP
     def LoadXCPConfig(self, Connection, XcpFile):
         if (self.__SuccessfulConnected == 1):
-            return self.__Dll.XilEnv_LoadXCPConfig(self.c_str(XcpFile), Connection)
+            return self.__Dll.XilEnv_LoadXCPConfig(Connection, self.c_str(XcpFile))
         else:
             return -1
 
