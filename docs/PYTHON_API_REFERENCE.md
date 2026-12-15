@@ -592,6 +592,12 @@ None
 
 None
 
+##### Raises
+
+| Exception | Description |
+|-----------|-------------|
+| RuntimeError | If not connected or scheduler already stopped |
+
 ---
 
 #### ContinueScheduler
@@ -613,6 +619,12 @@ None
 ##### Return
 
 None
+
+##### Raises
+
+| Exception | Description |
+|-----------|-------------|
+| RuntimeError | If not connected or scheduler already running |
 
 ---
 

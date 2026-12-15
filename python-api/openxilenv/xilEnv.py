@@ -1341,16 +1341,42 @@ class XilEnv:
 	def StopScheduler(self) -> None:
 		"""
 		Stop the XilEnv scheduler if connected.
+
+		Returns
+		-------
+		None
+
+		Raises
+		------
+		RuntimeError: If not connected or scheduler already stopped.
 		"""
 		if (self.__SuccessfulConnected == 1):
-			self.__lib.XilEnv_StopScheduler()
+			if(self.SchedulerRunning() == 1):
+				self.__lib.XilEnv_StopScheduler()
+			else:
+				raise RuntimeError("Scheduler already stopped")
+		else:
+			raise RuntimeError("Not connected")
 
 	def ContinueScheduler(self) -> None:
 		"""
 		Continue the XilEnv scheduler if connected.
+
+		Returns
+		-------
+		None
+
+		Raises
+		------
+		RuntimeError: If not connected or scheduler already running.
 		"""
 		if (self.__SuccessfulConnected == 1):
-			self.__lib.XilEnv_ContinueScheduler()
+			if(self.SchedulerRunning() == 0):
+				self.__lib.XilEnv_ContinueScheduler()
+			else:
+				raise RuntimeError("Scheduler already running")
+		else:
+			raise RuntimeError("Not connected")
 
 	def SchedulerRunning(self) -> int:
 		"""
