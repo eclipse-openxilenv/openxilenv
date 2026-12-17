@@ -781,9 +781,12 @@ class XilEnv:
 		"""
 		cycles = self.__translateSecondsToCycleCounts(waitTimeInSec)
 
-		self.StopScheduler()
+		schedulerWasRunning = self.SchedulerRunning() == 1
+		if schedulerWasRunning:
+			self.StopScheduler()
 		self.DoNextCyclesAndWait(cycles)
-		self.ContinueScheduler()
+		if schedulerWasRunning:
+			self.ContinueScheduler()
 
 		return waitTimeInSec
 
@@ -996,6 +999,17 @@ class XilEnv:
 		None
 		"""
 		self.__start(iniFilePath, False, timeoutInSec, Instance=Instance)
+
+	def getProcess(self) -> subprocess.Popen|None:
+		"""
+		Get the handle of the XilEnv process started by this instance.
+
+		Returns
+		-------
+		subprocess.Popen | None
+			The process handle, or None if no process was started by this instance.
+		"""
+		return self.__xilEnvProcess
 
 	def disconnectAndCloseXil(self) -> None:
 		"""
@@ -1336,14 +1350,24 @@ class XilEnv:
 		Stop the XilEnv scheduler if connected.
 		"""
 		if (self.__SuccessfulConnected == 1):
-			self.__lib.XilEnv_StopScheduler()
+			if(self.SchedulerRunning() == 1):
+				self.__lib.XilEnv_StopScheduler()
+			else:
+				raise RuntimeError("Scheduler already stopped")
+		else:
+			raise RuntimeError("Not connected")
 
 	def ContinueScheduler(self) -> None:
 		"""
 		Continue the XilEnv scheduler if connected.
 		"""
 		if (self.__SuccessfulConnected == 1):
-			self.__lib.XilEnv_ContinueScheduler()
+			if(self.SchedulerRunning() == 0):
+				self.__lib.XilEnv_ContinueScheduler()
+			else:
+				raise RuntimeError("Scheduler already running")
+		else:
+			raise RuntimeError("Not connected")
 
 	def SchedulerRunning(self) -> int:
 		"""
@@ -1753,9 +1777,12 @@ class XilEnv:
 		-------
 		None
 		"""
-		self.StopScheduler()
+		schedulerWasRunning = self.SchedulerRunning() == 1
+		if schedulerWasRunning:
+			self.StopScheduler()
 		self.ChangeSettings("NOT_FASTER_THAN_REALTIME", setting)
-		self.ContinueScheduler()
+		if schedulerWasRunning:
+			self.ContinueScheduler()
 
 # internal processes
 	def StartScript(self, ScriptFile: str) -> int:
