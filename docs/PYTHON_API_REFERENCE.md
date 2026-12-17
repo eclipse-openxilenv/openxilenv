@@ -143,7 +143,7 @@ None
 ##### Signature
 
 ```python
-def startWithGui(self, iniFilePath: str, timeoutInSec: int = 5) -> None:
+def startWithGui(self, iniFilePath: str, timeoutInSec: int = 5, *, Instance: str = "") -> None:
 ```
 
 ##### Description
@@ -156,10 +156,18 @@ Start openXilEnv with the GUI using the specified INI file.
 |-----------|------|-------------|
 | iniFilePath | str | Path to the INI configuration file. |
 | timeoutInSec | int, optional | Number of seconds to wait for connection (default is 5). |
+| Instance | str, optional | Name of the XilEnv instance. Defaults to the `XilEnv_Instance` environment variable or the default instance. |
 
 ##### Return
 
 None
+
+##### Raises
+
+| Exception | Description |
+|-----------|-------------|
+| XilEnvConnectionError | if no connection could be established; the started process is stopped |
+| OSError | if the openXilEnv process cannot be started |
 
 ---
 
@@ -168,7 +176,7 @@ None
 ##### Signature
 
 ```python
-def startWithoutGui(self, iniFilePath: str, timeoutInSec: int = 5) -> None:
+def startWithoutGui(self, iniFilePath: str, timeoutInSec: int = 5, *, Instance: str = "") -> None:
 ```
 
 ##### Description
@@ -181,10 +189,18 @@ Start openXilEnv without the GUI using the specified INI file.
 |-----------|------|-------------|
 | iniFilePath | str | Path to the INI configuration file. |
 | timeoutInSec | int, optional | Number of seconds to wait for connection (default is 5). |
+| Instance | str, optional | Name of the XilEnv instance. Defaults to the `XilEnv_Instance` environment variable or the default instance. |
 
 ##### Return
 
 None
+
+##### Raises
+
+| Exception | Description |
+|-----------|-------------|
+| XilEnvConnectionError | if no connection could be established; the started process is stopped |
+| OSError | if the openXilEnv process cannot be started |
 
 ---
 
@@ -576,6 +592,12 @@ None
 
 None
 
+##### Raises
+
+| Exception | Description |
+|-----------|-------------|
+| RuntimeError | If not connected or scheduler already stopped |
+
 ---
 
 #### ContinueScheduler
@@ -597,6 +619,38 @@ None
 ##### Return
 
 None
+
+##### Raises
+
+| Exception | Description |
+|-----------|-------------|
+| RuntimeError | If not connected or scheduler already running |
+
+---
+
+#### waitSeconds
+
+##### Signature
+
+```python
+def waitSeconds(self, waitTimeInSec: float) -> float:
+```
+
+##### Description
+
+Wait for the specified duration by executing the corresponding number of scheduler cycles. The scheduler is stopped while the cycles execute and continued afterward.
+
+##### Parameter
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| waitTimeInSec | float | Time to wait in seconds. |
+
+##### Return
+
+| Return Value | Description |
+|--------------|-------------|
+| float | The requested wait time in seconds. |
 
 ---
 
@@ -1076,6 +1130,119 @@ Wait until the given equation is true or a number of cycles have passed.
 |--------------|-------------|
 | 0 | if the condition was met |
 | -1 | otherwise |
+
+---
+
+#### waitUntilValueAlmostMatch
+
+##### Signature
+
+```python
+def waitUntilValueAlmostMatch(self, signalName: str, expectedSignalValue: float, waitTimeInSec: float, tolerance: float) -> int:
+```
+
+##### Description
+
+Wait until a signal value is within the specified tolerance of the expected value.
+
+##### Parameter
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| signalName | str | Name of the signal to monitor. |
+| expectedSignalValue | float | Target value to match. |
+| waitTimeInSec | float | Maximum time to wait in seconds. |
+| tolerance | float | Allowed deviation from the expected value. |
+
+##### Return
+
+| Return Value | Description |
+|--------------|-------------|
+| int | Remaining scheduler cycles after the condition is met or the timeout expires. |
+
+---
+
+#### waitUntilValueIsGreater
+
+##### Signature
+
+```python
+def waitUntilValueIsGreater(self, signalName: str, expectedSignalValue: float, waitTimeInSec: float) -> int:
+```
+
+##### Description
+
+Wait until a signal value is greater than the expected value.
+
+##### Parameter
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| signalName | str | Name of the signal to monitor. |
+| expectedSignalValue | float | Value to exceed. |
+| waitTimeInSec | float | Maximum time to wait in seconds. |
+
+##### Return
+
+| Return Value | Description |
+|--------------|-------------|
+| int | Remaining scheduler cycles after the condition is met or the timeout expires. |
+
+---
+
+#### waitUntilValueIsSmaller
+
+##### Signature
+
+```python
+def waitUntilValueIsSmaller(self, signalName: str, expectedSignalValue: float, waitTimeInSec: float) -> int:
+```
+
+##### Description
+
+Wait until a signal value is smaller than the expected value.
+
+##### Parameter
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| signalName | str | Name of the signal to monitor. |
+| expectedSignalValue | float | Value to fall below. |
+| waitTimeInSec | float | Maximum time to wait in seconds. |
+
+##### Return
+
+| Return Value | Description |
+|--------------|-------------|
+| int | Remaining scheduler cycles after the condition is met or the timeout expires. |
+
+---
+
+#### waitUntilValueMatch
+
+##### Signature
+
+```python
+def waitUntilValueMatch(self, signalName: str, expectedSignalValue: float, waitTimeInSec: float) -> int:
+```
+
+##### Description
+
+Wait until a signal value exactly matches the expected value.
+
+##### Parameter
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| signalName | str | Name of the signal to monitor. |
+| expectedSignalValue | float | Value to match. |
+| waitTimeInSec | float | Maximum time to wait in seconds. |
+
+##### Return
+
+| Return Value | Description |
+|--------------|-------------|
+| int | Remaining scheduler cycles after the condition is met or the timeout expires. |
 
 ---
 
@@ -2147,7 +2314,8 @@ Write a frame of values to multiple variables by their IDs.
 | Return Value | Description |
 |--------------|-------------|
 | 0 | if successful |
-| -1 | otherwise |
+| -1 | if not connected or the input list lengths differ |
+| other | error code returned by the library |
 
 ---
 
@@ -2156,7 +2324,7 @@ Write a frame of values to multiple variables by their IDs.
 ##### Signature
 
 ```python
-def ReadFrame(self, vidList: list[int]) -> list[float]:
+def ReadFrame(self, vidList: list[int]) -> list[float] | int:
 ```
 
 ##### Description
@@ -2174,7 +2342,35 @@ Read a frame of values from multiple variables by their IDs.
 | Return Value | Description |
 |--------------|-------------|
 | list[float] | List of variable values |
-| -1 | if not connected |
+| -1 | if not connected or the read operation fails |
+
+---
+
+#### WriteFrameWaitReadFrame
+
+##### Signature
+
+```python
+def WriteFrameWaitReadFrame(self, vidList: list[int], valueList: list[float]) -> list[float] | int:
+```
+
+##### Description
+
+Write values to multiple variables and read the resulting values in one operation. The scheduler must be stopped before calling this method.
+
+##### Parameter
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| vidList | list[int] | List of variable IDs. |
+| valueList | list[float] | List of values to write. |
+
+##### Return
+
+| Return Value | Description |
+|--------------|-------------|
+| list[float] | List of variable values. |
+| -1 | If not connected, the input lengths differ, or the operation fails. |
 
 ---
 
@@ -2423,6 +2619,35 @@ Get the conversion string of a variable by its ID.
 | Return Value | Description |
 |--------------|-------------|
 | str | Conversion string if successful, empty string otherwise. |
+
+---
+
+#### SetVariConversion
+
+##### Signature
+
+```python
+def SetVariConversion(self, Vid: int, ConversionType: int, Conversion: str) -> int:
+```
+
+##### Description
+
+Set the conversion for a variable by its ID. `XilEnv_SetVariConversion` is a deprecated alias retained for backward compatibility.
+
+##### Parameter
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| Vid | int | Variable ID. |
+| ConversionType | int | Conversion type. |
+| Conversion | str | Conversion string. |
+
+##### Return
+
+| Return Value | Description |
+|--------------|-------------|
+| 0 | if successful |
+| -1 | otherwise |
 
 ---
 
@@ -2676,7 +2901,7 @@ Get the next variable matching a filter, process, and access flags.
 ##### Signature
 
 ```python
-def GetVariEnum(self, Flag: int, Vid: int, Value: float) -> str:
+def GetVariEnum(self, Vid: int, Value: float) -> str:
 ```
 
 ##### Description
@@ -2687,7 +2912,6 @@ Get the enumeration string for a variable value.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| Flag | int | Enumeration flag. |
 | Vid | int | Variable ID. |
 | Value | float | Value to enumerate. |
 
@@ -3175,7 +3399,7 @@ Set the raw value of a symbol for a given process.
 ##### Signature
 
 ```python
-def SetSymbolRawEx(self, Symbol: str, Process: str, Value) -> None:
+def SetSymbolRawEx(self, Symbol: str, Process: str, Value) -> int:
 ```
 
 ##### Description
@@ -3192,7 +3416,11 @@ Set the raw value of a symbol for a given process using Python value type.
 
 ##### Return
 
-None
+| Return Value | Description |
+|--------------|-------------|
+| 0 | if successful |
+| -1 | if not connected or the symbol type is unknown |
+| other | error code returned by the library |
 
 ---
 
@@ -3368,6 +3596,7 @@ Set the startup state for a CAN channel.
 ```python
 def TransmitCAN(
     self,
+    Channel: int,
     Id: int,
     Ext: int,
     Size: int,
@@ -3390,10 +3619,42 @@ Transmit a standard CAN message.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
+| Channel | int | CAN channel number. |
 | Id | int | CAN message ID. |
 | Ext | int | Extended ID flag. |
 | Size | int | Data length. |
 | Data0-Data7 | int | Data bytes. |
+
+##### Return
+
+| Return Value | Description |
+|--------------|-------------|
+| 0 | on success |
+| -1 | on failure |
+
+---
+
+#### TransmitCANFd
+
+##### Signature
+
+```python
+def TransmitCANFd(self, Channel: int, Id: int, Ext: int, Size: int, Data: bytes) -> int:
+```
+
+##### Description
+
+Transmit a CAN FD message. If `Size` is greater than the length of `Data`, the data length is used instead. `XilEnv_TransmitCANFd` is a deprecated alias retained for backward compatibility.
+
+##### Parameter
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| Channel | int | CAN channel number. |
+| Id | int | CAN message ID. |
+| Ext | int | Extended ID flag. |
+| Size | int | Data length. |
+| Data | bytes | Data bytes. |
 
 ##### Return
 
@@ -4293,6 +4554,34 @@ Reset the conversion formula for a specific CAN signal.
 | Channel | int | CAN channel number. |
 | Id | int | CAN message ID. |
 | Signalname | str | Name of the signal. |
+
+##### Return
+
+| Return Value | Description |
+|--------------|-------------|
+| 0 | on success |
+| -1 | on failure |
+
+---
+
+#### ResetAllCanSignalConversion
+
+##### Signature
+
+```python
+def ResetAllCanSignalConversion(self, Channel: int, Id: int) -> int:
+```
+
+##### Description
+
+Reset all conversion formulas for a CAN message. `XilEnv_ResetAllCanSignalConversion` is a deprecated alias retained for backward compatibility.
+
+##### Parameter
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| Channel | int | CAN channel number. |
+| Id | int | CAN message ID. |
 
 ##### Return
 
