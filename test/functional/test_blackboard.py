@@ -19,49 +19,14 @@ This module contains pytest-based tests for verifying Blackboard variable operat
 using the OpenXilEnv Python API. Fixtures are provided for test setup and teardown.
 """
 
-from contextlib import contextmanager
 from pathlib import Path
-from typing import Generator
 from uuid import uuid4
 from openxilenv.xilEnv import BB_VARI, XilEnv
 from test.functional.enums import ErrorCode, DataType, ConversionType
-from test.functional.helper_methods import wait_for_variable
+from test.functional.helper_methods import wait_for_variable, temporary_variable
 
 import pytest
 import time
-
-
-@contextmanager
-def temporary_blackboard_variable(
-    owned_xil: tuple[XilEnv, str],
-    variable_name: str | None = None,
-) -> Generator[tuple[str, int], None, None]:
-    """Create a temporary Blackboard variable, yield it and remove it when finished.
-
-    Any "trace" of the created variable (additional attachments) will be cleaned up.
-
-    Args:
-        owned_xil (tuple[XilEnv, str]): The XilEnv client and instance name.
-        variable_name (str | None): Optional variable name.
-
-    Yields:
-        tuple[str, int]: The variable name and ID.
-    """
-    xil, _ = owned_xil
-    if variable_name is None:
-        variable_name = f"BlackboardTest.{uuid4().hex}"
-    variable_id = xil.AddVari(variable_name, DataType.BB_DOUBLE, "test")
-    assert variable_id > 0, f"Failed to add {variable_name}"
-    try:
-        yield variable_name, variable_id
-    finally:
-        remaining = xil.RemoveVari(variable_id)
-        if remaining != ErrorCode.UNKNOWN_VARIABLE:
-            while remaining > 0:
-                next_remaining = xil.RemoveVari(variable_id)
-                assert 0 <= next_remaining < remaining
-                remaining = next_remaining
-            assert remaining == 0
 
 
 # Variable tests
@@ -75,7 +40,7 @@ def test_write_to_and_read_from_blackboard_variable(owned_xil: tuple[XilEnv, str
     """
     xil, _ = owned_xil
 
-    with temporary_blackboard_variable(owned_xil) as (variable_name, _):
+    with temporary_variable(xil) as (variable_name, _):
         xil.attachVariables([variable_name])
         xil.writeSignal(variable_name, 50.0)
         assert xil.readSignal(variable_name) == 50.0
@@ -112,7 +77,7 @@ def test_repeated_attach_and_balanced_remove(owned_xil: tuple[XilEnv, str]) -> N
     """
     xil, _ = owned_xil
 
-    with temporary_blackboard_variable(owned_xil) as (variable_name, variable_id):
+    with temporary_variable(xil) as (variable_name, variable_id):
         xil.Set(variable_id, -3.25)
         assert xil.AttachVari(variable_name) == variable_id
         assert xil.AttachVari(variable_name) == variable_id
@@ -138,7 +103,7 @@ def test_add_existing_variable_with_other_type_returns_type_clash(owned_xil: tup
     """Verify a type clash is rejected without changing or attaching the existing variable."""
     xil, _ = owned_xil
 
-    with temporary_blackboard_variable(owned_xil) as (variable_name, variable_id):
+    with temporary_variable(xil) as (variable_name, variable_id):
         assert xil.AddVari(variable_name, DataType.BB_DWORD, "clash") == ErrorCode.TYPE_CLASH
         assert xil.GetVariType(variable_id) == DataType.BB_DOUBLE
         assert xil.GetVariUnit(variable_id) == "test"
@@ -208,8 +173,8 @@ def test_read_multiple_signals(owned_xil: tuple[XilEnv, str]) -> None:
     """
     xil, _ = owned_xil
 
-    with temporary_blackboard_variable(owned_xil) as (first_name, first_id):
-        with temporary_blackboard_variable(owned_xil) as (second_name, second_id):
+    with temporary_variable(xil) as (first_name, first_id):
+        with temporary_variable(xil) as (second_name, second_id):
             xil.attachVariables([first_name, second_name])
             xil.writeSignal(first_name, 12.5)
             xil.writeSignal(second_name, -3.25)
@@ -227,8 +192,8 @@ def test_write_multiple_signals(owned_xil: tuple[XilEnv, str]) -> None:
     """
     xil, _ = owned_xil
 
-    with temporary_blackboard_variable(owned_xil) as (first_name, first_id):
-        with temporary_blackboard_variable(owned_xil) as (second_name, second_id):
+    with temporary_variable(xil) as (first_name, first_id):
+        with temporary_variable(xil) as (second_name, second_id):
             xil.attachVariables([first_name, second_name])
             xil.writeMultipleSignals([first_name, second_name], [12.5, -3.25])
             assert xil.readMultipleSignals([first_name, second_name]) == [12.5, -3.25]
@@ -246,8 +211,8 @@ def test_write_frame_wait_read_frame(owned_xil: tuple[XilEnv, str]) -> None:
     xil, _ = owned_xil
     initial_scheduler_state = xil.SchedulerRunning()
 
-    with temporary_blackboard_variable(owned_xil) as (first_name, first_id):
-        with temporary_blackboard_variable(owned_xil) as (second_name, second_id):
+    with temporary_variable(xil) as (first_name, first_id):
+        with temporary_variable(xil) as (second_name, second_id):
             try:
                 xil.attachVariables([first_name, second_name])
                 if initial_scheduler_state == 1 and xil.SchedulerRunning() == 1:
@@ -263,7 +228,7 @@ def test_write_frame_wait_read_frame_fails_while_scheduler_running(owned_xil: tu
     xil, _ = owned_xil
     initial_scheduler_state = xil.SchedulerRunning()
 
-    with temporary_blackboard_variable(owned_xil) as (_, variable_id):
+    with temporary_variable(xil) as (_, variable_id):
         try:
             if initial_scheduler_state == 0 and xil.SchedulerRunning() == 0:
                 xil.ContinueScheduler()
@@ -306,7 +271,7 @@ def test_set_vari_unit_rejects_too_long_unit(owned_xil: tuple[XilEnv, str]) -> N
     """
     xil, _ = owned_xil
 
-    with temporary_blackboard_variable(owned_xil) as (_, variable_id):
+    with temporary_variable(xil) as (_, variable_id):
         assert xil.SetVariUnit(variable_id, "u" * 64) == ErrorCode.UNKNOWN_VARIABLE
         assert xil.GetVariUnit(variable_id) == "test"
 
@@ -330,7 +295,7 @@ def test_set_min_max(
     """
     xil, _ = owned_xil
 
-    with temporary_blackboard_variable(owned_xil) as (_, variable_id):
+    with temporary_variable(xil) as (_, variable_id):
         assert xil.SetVariMin(variable_id, minimum) == 0
         assert xil.GetVariMin(variable_id) == minimum
         assert xil.SetVariMax(variable_id, maximum) == 0
@@ -341,7 +306,7 @@ def test_import_vari_properties(owned_xil: tuple[XilEnv, str], tmp_path: Path) -
     """Verify importing variable properties updates the properties exposed by the API."""
     xil, _ = owned_xil
 
-    with temporary_blackboard_variable(owned_xil) as (variable_name, variable_id):
+    with temporary_variable(xil) as (variable_name, variable_id):
         properties_file = tmp_path / "variable_properties.ini"
         properties_file.write_text(
             "[Variables]\n"
@@ -371,7 +336,7 @@ def test_write_access_api_errors(owned_xil: tuple[XilEnv, str]) -> None:
     xil, _ = owned_xil
     missing_name = f"BlackboardTest.missing.{uuid4().hex}"
 
-    with temporary_blackboard_variable(owned_xil) as (variable_name, _):
+    with temporary_variable(xil) as (variable_name, _):
         assert xil.IsWrVariEnabled(variable_name, f"MissingProcess_{uuid4().hex}") == ErrorCode.UNKNOWN_PROCESS
         # "Script" exists but has not attached the variable
         assert xil.IsWrVariEnabled(variable_name, "Script") == ErrorCode.UNKNOWN_VARIABLE
@@ -399,10 +364,10 @@ def test_write_access_controls_script_process(
     def wait_for(variable_id: int, value: float, description: str) -> None:
         wait_for_variable(xil, variable_id, value, description)
 
-    with temporary_blackboard_variable(owned_xil) as (target, target_id), \
-            temporary_blackboard_variable(owned_xil) as (ready, ready_id), \
-            temporary_blackboard_variable(owned_xil) as (go, go_id), \
-            temporary_blackboard_variable(owned_xil) as (done, done_id):
+    with temporary_variable(xil) as (target, target_id), \
+            temporary_variable(xil) as (ready, ready_id), \
+            temporary_variable(xil) as (go, go_id), \
+            temporary_variable(xil) as (done, done_id):
         xil.Set(target_id, baseline)
         for variable_id in (ready_id, go_id, done_id):
             xil.Set(variable_id, 0.0)
@@ -459,8 +424,8 @@ def test_get_next_vari(owned_xil: tuple[XilEnv, str]) -> None:
     first_name = f"{prefix}.first"
     second_name = f"{prefix}.second"
 
-    with temporary_blackboard_variable(owned_xil, first_name):
-        with temporary_blackboard_variable(owned_xil, second_name):
+    with temporary_variable(xil, first_name):
+        with temporary_variable(xil, second_name):
             filter_string = f"{prefix}.*"
             first = xil.GetNextVari(1, filter_string)
             second = xil.GetNextVari(0, filter_string)
@@ -482,10 +447,10 @@ def test_get_next_vari_ex(owned_xil: tuple[XilEnv, str]) -> None:
     first_name = f"{prefix}.first"
     second_name = f"{prefix}.second"
 
-    with temporary_blackboard_variable(owned_xil, first_name), \
-            temporary_blackboard_variable(owned_xil, second_name), \
-            temporary_blackboard_variable(owned_xil) as (ready_name, ready_id), \
-            temporary_blackboard_variable(owned_xil) as (go_name, go_id):
+    with temporary_variable(xil, first_name), \
+            temporary_variable(xil, second_name), \
+            temporary_variable(xil) as (ready_name, ready_id), \
+            temporary_variable(xil) as (go_name, go_id):
         filter_string = f"{prefix}.*"
         for variable_id in (ready_id, go_id):
             xil.Set(variable_id, 0.0)
@@ -555,7 +520,7 @@ def test_getRaw_setRaw(owned_xil: tuple[XilEnv, str], raw_value: float) -> None:
     result = BB_VARI()
     value.d = raw_value
 
-    with temporary_blackboard_variable(owned_xil) as (_, variable_id):
+    with temporary_variable(xil) as (_, variable_id):
         assert xil.SetRaw(variable_id, DataType.BB_DOUBLE, value, 7) == 0
         assert xil.GetRaw(variable_id, result) == 7
         assert result.d == raw_value
@@ -584,7 +549,7 @@ def test_formula_conversion(
     """
     xil, _ = owned_xil
 
-    with temporary_blackboard_variable(owned_xil) as (_, variable_id):
+    with temporary_variable(xil) as (_, variable_id):
         assert xil.XilEnv_SetVariConversion(variable_id, ConversionType.BB_CONV_FORMULA, "2*#+5") == 0
         assert xil.GetVariConversionType(variable_id) == ConversionType.BB_CONV_FORMULA
         assert xil.SetPhys(variable_id, physical_value) == 0
@@ -602,7 +567,7 @@ def test_no_conversion_preserves_raw_value(owned_xil: tuple[XilEnv, str]) -> Non
     """
     xil, _ = owned_xil
 
-    with temporary_blackboard_variable(owned_xil) as (_, variable_id):
+    with temporary_variable(xil) as (_, variable_id):
         assert xil.XilEnv_SetVariConversion(variable_id, ConversionType.BB_CONV_NONE, "") == 0
         assert xil.GetVariConversionType(variable_id) == ConversionType.BB_CONV_NONE
         xil.Set(variable_id, 8.5)
@@ -620,7 +585,7 @@ def test_text_replacement_conversion_string(owned_xil: tuple[XilEnv, str]) -> No
     xil, _ = owned_xil
     conversion = '0 0 "OFF";1 1 "ON"'
 
-    with temporary_blackboard_variable(owned_xil) as (_, variable_id):
+    with temporary_variable(xil) as (_, variable_id):
         assert xil.XilEnv_SetVariConversion(variable_id, ConversionType.BB_CONV_TEXTREP, conversion) == 0
         assert xil.GetVariConversionType(variable_id) == ConversionType.BB_CONV_TEXTREP
         assert xil.GetVariConversionString(variable_id) == conversion
@@ -633,7 +598,7 @@ def test_invalid_formula_conversion_is_rejected(owned_xil: tuple[XilEnv, str]) -
     """Verify an unparsable formula is rejected and leaves the variable without conversion."""
     xil, _ = owned_xil
 
-    with temporary_blackboard_variable(owned_xil) as (_, variable_id):
+    with temporary_variable(xil) as (_, variable_id):
         assert xil.XilEnv_SetVariConversion(variable_id, ConversionType.BB_CONV_FORMULA, "2*#+") == -1
         assert xil.GetVariConversionType(variable_id) == ConversionType.BB_CONV_NONE
         assert xil.SetPhys(variable_id, 3.0) == -2
@@ -658,7 +623,7 @@ def test_offset_factor_conversion(
     """
     xil, _ = owned_xil
 
-    with temporary_blackboard_variable(owned_xil) as (_, variable_id):
+    with temporary_variable(xil) as (_, variable_id):
         assert xil.XilEnv_SetVariConversion(variable_id, ConversionType.BB_CONV_OFFFACT, "2:5") == 0
         assert xil.GetVariConversionType(variable_id) == ConversionType.BB_CONV_OFFFACT
         assert xil.SetPhys(variable_id, physical_value) == 0
@@ -675,7 +640,7 @@ def test_interpolated_table_conversion(owned_xil: tuple[XilEnv, str]) -> None:
     """
     xil, _ = owned_xil
 
-    with temporary_blackboard_variable(owned_xil) as (_, variable_id):
+    with temporary_variable(xil) as (_, variable_id):
         conversion = "0/0:17/6:30/20"
         assert xil.XilEnv_SetVariConversion(variable_id, ConversionType.BB_CONV_TAB_INTP, conversion) == 0
         assert xil.GetVariConversionType(variable_id) == ConversionType.BB_CONV_TAB_INTP
@@ -695,7 +660,7 @@ def test_non_interpolated_table_conversion(owned_xil: tuple[XilEnv, str]) -> Non
     """
     xil, _ = owned_xil
 
-    with temporary_blackboard_variable(owned_xil) as (_, variable_id):
+    with temporary_variable(xil) as (_, variable_id):
         conversion = "0/0:17/6:30/20"
         assert xil.XilEnv_SetVariConversion(variable_id, ConversionType.BB_CONV_TAB_NOINTP, conversion) == 0
         assert xil.GetVariConversionType(variable_id) == ConversionType.BB_CONV_TAB_NOINTP
@@ -716,7 +681,7 @@ def test_rational_function_conversion(owned_xil: tuple[XilEnv, str]) -> None:
     """
     xil, _ = owned_xil
 
-    with temporary_blackboard_variable(owned_xil) as (_, variable_id):
+    with temporary_variable(xil) as (_, variable_id):
         assert xil.XilEnv_SetVariConversion(variable_id, ConversionType.BB_CONV_RAT_FUNC, "0:6:0:0:0:17") == 0
         assert xil.GetVariConversionType(variable_id) == ConversionType.BB_CONV_RAT_FUNC
         assert xil.SetPhys(variable_id, 17.0) == 0
@@ -745,7 +710,7 @@ def test_factor_offset_conversion(
     """
     xil, _ = owned_xil
 
-    with temporary_blackboard_variable(owned_xil) as (_, variable_id):
+    with temporary_variable(xil) as (_, variable_id):
         assert xil.XilEnv_SetVariConversion(variable_id, ConversionType.BB_CONV_FACTOFF, "2:5") == 0
         assert xil.GetVariConversionType(variable_id) == ConversionType.BB_CONV_FACTOFF
         assert xil.SetPhys(variable_id, physical_value) == 0
@@ -771,8 +736,8 @@ def test_Equ(
     """Test Equ function."""
     xil, _ = owned_xil
 
-    with temporary_blackboard_variable(owned_xil) as (first_name, _):
-        with temporary_blackboard_variable(owned_xil) as (second_name, _):
+    with temporary_variable(xil) as (first_name, _):
+        with temporary_variable(xil) as (second_name, _):
             xil.attachVariables([first_name, second_name])
             xil.writeMultipleSignals([first_name, second_name], [first_value, second_value])
             assert xil.Equ(f"{first_name}+{second_name}") == sum_result
@@ -788,7 +753,7 @@ def test_division_by_zero(owned_xil: tuple[XilEnv, str]) -> None:
     """
     xil, _ = owned_xil
 
-    with temporary_blackboard_variable(owned_xil) as (_, variable_id):
+    with temporary_variable(xil) as (_, variable_id):
         assert xil.XilEnv_SetVariConversion(variable_id, ConversionType.BB_CONV_OFFFACT, "0:5") == 0
         assert xil.SetPhys(variable_id, 10.0) == -1, "Offset Factor failed division by zero"
         assert xil.XilEnv_SetVariConversion(variable_id, ConversionType.BB_CONV_FACTOFF, "0:5") == 0

@@ -15,9 +15,27 @@
 """Functional tests for OpenXilEnv scheduler control."""
 
 
+from pathlib import Path
+
 from openxilenv.xilEnv import XilEnv
 
 import pytest
+
+
+def _restore_scheduler_state(xil: XilEnv, initial_scheduler_state: int) -> None:
+    """
+    Restore the scheduler to its state before the test and verify it.
+
+    Args:
+        xil (XilEnv): The XilEnv client.
+        initial_scheduler_state (int): The scheduler state before the test (1 running, 0 stopped).
+    """
+    current_scheduler_state = xil.SchedulerRunning()
+    if initial_scheduler_state == 1 and current_scheduler_state == 0:
+        xil.ContinueScheduler()
+    elif initial_scheduler_state == 0 and current_scheduler_state == 1:
+        xil.StopScheduler()
+    assert xil.SchedulerRunning() == initial_scheduler_state
 
 
 def test_stop_and_resume_scheduler(owned_xil: tuple[XilEnv, str]) -> None:
@@ -30,17 +48,16 @@ def test_stop_and_resume_scheduler(owned_xil: tuple[XilEnv, str]) -> None:
     xil, _ = owned_xil
     initial_scheduler_state = xil.SchedulerRunning()
 
-    if initial_scheduler_state == 0 and xil.SchedulerRunning() == 0:
-        xil.ContinueScheduler()
-    assert xil.SchedulerRunning() == 1
     try:
-        if xil.SchedulerRunning() == 1:
-            xil.StopScheduler()
-        assert xil.SchedulerRunning() == 0
-    finally:
-        if initial_scheduler_state == 1 and xil.SchedulerRunning() == 0:
+        if xil.SchedulerRunning() == 0:
             xil.ContinueScheduler()
-        assert xil.SchedulerRunning() == initial_scheduler_state
+        assert xil.SchedulerRunning() == 1
+        xil.StopScheduler()
+        assert xil.SchedulerRunning() == 0
+        xil.ContinueScheduler()
+        assert xil.SchedulerRunning() == 1
+    finally:
+        _restore_scheduler_state(xil, initial_scheduler_state)
 
 
 def test_advance_exact_number_of_cycles(owned_xil: tuple[XilEnv, str]) -> None:
@@ -54,7 +71,7 @@ def test_advance_exact_number_of_cycles(owned_xil: tuple[XilEnv, str]) -> None:
     initial_scheduler_state = xil.SchedulerRunning()
 
     try:
-        if initial_scheduler_state == 1 and xil.SchedulerRunning() == 1:
+        if xil.SchedulerRunning() == 1:
             xil.StopScheduler()
         assert xil.SchedulerRunning() == 0
         before = xil.readSignal("XilEnv.CycleCounter")
@@ -63,5 +80,112 @@ def test_advance_exact_number_of_cycles(owned_xil: tuple[XilEnv, str]) -> None:
         assert after - before == 3
         assert xil.SchedulerRunning() == 0
     finally:
-        if initial_scheduler_state == 1 and xil.SchedulerRunning() == 0:
+        _restore_scheduler_state(xil, initial_scheduler_state)
+
+
+@pytest.mark.parametrize("cycles", [0, -1])
+def test_advance_invalid_number_of_cycles_does_not_change_state(
+    owned_xil: tuple[XilEnv, str], cycles: int
+) -> None:
+    """
+    Test that invalid cycle counts do not advance or restart the scheduler.
+
+    Args:
+        owned_xil (tuple[XilEnv, str]): The XilEnv client and instance name.
+        cycles (int): A non-positive cycle count rejected by the scheduler.
+    """
+    xil, _ = owned_xil
+    initial_scheduler_state = xil.SchedulerRunning()
+
+    try:
+        if xil.SchedulerRunning() == 1:
+            xil.StopScheduler()
+        assert xil.SchedulerRunning() == 0
+        before = xil.readSignal("XilEnv.CycleCounter")
+        xil.DoNextCyclesAndWait(cycles)
+        after = xil.readSignal("XilEnv.CycleCounter")
+        assert after == before
+        assert xil.SchedulerRunning() == 0
+    finally:
+        _restore_scheduler_state(xil, initial_scheduler_state)
+
+
+def test_scheduler_errors_for_repetition(owned_xil: tuple[XilEnv, str]) -> None:
+    """
+    Test scheduler errors for repeated stop/continue.
+
+    Args:
+        owned_xil (tuple[XilEnv, str]): The XilEnv client and instance name.
+    """
+    xil, _ = owned_xil
+    initial_scheduler_state = xil.SchedulerRunning()
+
+    try:
+        if xil.SchedulerRunning() == 1:
+            xil.StopScheduler()
+        with pytest.raises(RuntimeError, match="already stopped"):
+            xil.StopScheduler()
+        assert xil.SchedulerRunning() == 0
+        xil.ContinueScheduler()
+        with pytest.raises(RuntimeError, match="already running"):
             xil.ContinueScheduler()
+        assert xil.SchedulerRunning() == 1
+    finally:
+        _restore_scheduler_state(xil, initial_scheduler_state)
+
+
+def test_wait_seconds_keeps_stopped_scheduler_stopped(owned_xil: tuple[XilEnv, str]) -> None:
+    """
+    Test that waitSeconds advances a stopped scheduler without raising or restarting it.
+
+    Args:
+        owned_xil (tuple[XilEnv, str]): The XilEnv client and instance name.
+    """
+    xil, _ = owned_xil
+    initial_scheduler_state = xil.SchedulerRunning()
+
+    try:
+        if xil.SchedulerRunning() == 1:
+            xil.StopScheduler()
+        before = xil.readSignal("XilEnv.CycleCounter")
+        xil.waitSeconds(0.05)
+        assert xil.readSignal("XilEnv.CycleCounter") > before
+        assert xil.SchedulerRunning() == 0
+    finally:
+        _restore_scheduler_state(xil, initial_scheduler_state)
+
+
+def test_real_time_factor_switch_keeps_stopped_scheduler_stopped(owned_xil: tuple[XilEnv, str]) -> None:
+    """
+    Test that switching the real-time factor does not raise or restart a stopped scheduler.
+
+    Args:
+        owned_xil (tuple[XilEnv, str]): The XilEnv client and instance name.
+    """
+    xil, _ = owned_xil
+    initial_scheduler_state = xil.SchedulerRunning()
+
+    try:
+        if xil.SchedulerRunning() == 1:
+            xil.StopScheduler()
+        xil.disableRealTimeFactorSwitch()
+        assert xil.SchedulerRunning() == 0
+        xil.enableRealTimeFactorSwitch()
+        assert xil.SchedulerRunning() == 0
+    finally:
+        _restore_scheduler_state(xil, initial_scheduler_state)
+
+
+def test_scheduler_errors_for_no_connection(xilEnv_installation_path: Path) -> None:
+    """
+    Test scheduler errors when not connected.
+
+    Args:
+        xilEnv_installation_path (Path): Path to XilEnv installation.
+    """
+    xil = XilEnv(xilEnv_installation_path)
+    assert xil.SchedulerRunning() == -1
+    with pytest.raises(RuntimeError, match="Not connected"):
+        xil.StopScheduler()
+    with pytest.raises(RuntimeError, match="Not connected"):
+        xil.ContinueScheduler()

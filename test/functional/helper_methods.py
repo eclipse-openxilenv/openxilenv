@@ -17,6 +17,42 @@
 import subprocess
 import time
 from typing import Optional
+from typing import Generator
+from uuid import uuid4
+from contextlib import contextmanager
+from openxilenv.xilEnv import XilEnv
+from test.functional.enums import ErrorCode, DataType
+
+@contextmanager
+def temporary_variable(
+    xil: XilEnv,
+    variable_name: str | None = None,
+) -> Generator[tuple[str, int], None, None]:
+    """Create a temporary variable, yield it and remove it when finished.
+
+    Any "trace" of the created variable (additional attachments) will be cleaned up.
+
+    Args:
+        xil (XilEnv): The XilEnv client.
+        variable_name (str | None): Optional variable name.
+
+    Yields:
+        tuple[str, int]: The variable name and ID.
+    """
+    if variable_name is None:
+        variable_name = f"TemporaryVariable.{uuid4().hex}"
+    variable_id = xil.AddVari(variable_name, DataType.BB_DOUBLE, "test")
+    assert variable_id > 0, f"Failed to add {variable_name}"
+    try:
+        yield variable_name, variable_id
+    finally:
+        remaining = xil.RemoveVari(variable_id)
+        if remaining != ErrorCode.UNKNOWN_VARIABLE:
+            while remaining > 0:
+                next_remaining = xil.RemoveVari(variable_id)
+                assert 0 <= next_remaining < remaining
+                remaining = next_remaining
+            assert remaining == 0
 
 
 def ensure_process_stopped(process: Optional[subprocess.Popen], timeout: float = 10.0) -> None:
