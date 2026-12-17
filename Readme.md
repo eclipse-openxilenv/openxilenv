@@ -1,3 +1,8 @@
+> [!IMPORTANT]
+> 🚀 **Our first release is here!**
+> Eclipse OpenXilEnv **v0.9.3** is now available, with prebuilt binaries for Windows and Linux (64-bit).
+> 📦 [Download the release](https://github.com/eclipse-openxilenv/openxilenv/releases/tag/v0.9.3)
+
 # OpenXilEnv
 
 OpenXilEnv is a lightweight SiL/HiL environment. At the moment, OpenXilEnv focuses on SiL environments.
